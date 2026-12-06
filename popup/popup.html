@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,39 +8,36 @@
 </head>
 <body>
   <div class="app">
-    <!-- En-tête -->
     <header class="header">
       <div class="brand">
         <img src="../icons/icon.svg" alt="" class="brand-icon" />
         <div>
           <h1 class="brand-title">UA Rotator 24h</h1>
-          <p class="brand-subtitle" id="statusSubtitle">Actif · rotation auto 24h</p>
+          <p class="brand-subtitle" id="statusSubtitle">Active · rotates every 24h</p>
         </div>
       </div>
-      <label class="switch" title="Activer ou mettre en pause l'extension">
+      <label class="switch" title="Enable or pause User-Agent rotation">
         <input type="checkbox" id="globalToggle" />
         <span class="slider"></span>
       </label>
     </header>
 
-    <!-- Bannière permission manquante (uniquement si révoquée manuellement) -->
     <section class="alert hidden" id="permissionBanner">
-      <span>L'accès aux sites a été révoqué dans Firefox.</span>
-      <button type="button" class="btn btn-sm btn-primary" id="grantPermBtn">Autoriser</button>
+      <span>Site access permission was revoked in Firefox.</span>
+      <button type="button" class="btn btn-sm btn-primary" id="grantPermBtn">Allow</button>
     </section>
 
-    <!-- Carte profil actif -->
     <section class="card" id="activeCard">
       <div class="card-top">
         <div class="identity">
           <span class="browser-dot" id="browserDot"></span>
-          <span class="browser-name" id="browserName">Chargement…</span>
+          <span class="browser-name" id="browserName">Loading...</span>
         </div>
         <span class="os-badge" id="osBadge">—</span>
       </div>
 
       <div class="timer-row">
-        <span class="timer-label">Prochain changement</span>
+        <span class="timer-label">Next rotation</span>
         <span class="timer-value" id="countdownText">--h --m --s</span>
       </div>
       <div class="progress-track">
@@ -49,32 +46,30 @@
 
       <div class="ua-box">
         <code class="ua-text" id="uaText">—</code>
-        <button type="button" class="icon-btn" id="copyUaBtn" title="Copier le User-Agent">
-          Copier
+        <button type="button" class="icon-btn" id="copyUaBtn" title="Copy User-Agent string">
+          Copy
         </button>
       </div>
 
       <button type="button" class="btn btn-primary btn-full" id="rotateBtn">
-        Changer maintenant
+        Rotate now
       </button>
     </section>
 
-    <!-- Contrôle rapide du site courant -->
     <section class="card card-compact hidden" id="siteCard">
       <div class="site-row">
         <div class="site-info">
-          <span class="site-label">Site actuel</span>
+          <span class="site-label">Current site</span>
           <span class="site-host" id="siteHost">—</span>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="toggleSiteBtn">
-          Exclure ce site
+          Exclude site
         </button>
       </div>
     </section>
 
-    <!-- Choix des OS -->
     <section class="card card-compact">
-      <div class="section-title">Systèmes autorisés</div>
+      <div class="section-title">Platforms</div>
       <div class="os-toggles">
         <label class="chip-toggle">
           <input type="checkbox" id="osMacos" value="macos" />
@@ -85,26 +80,25 @@
           <span>Linux ARM</span>
         </label>
       </div>
-      <p class="hint" id="osHint">Safari est toujours associé à macOS pour rester réaliste.</p>
+      <p class="hint" id="osHint">Safari is always paired with macOS to stay realistic.</p>
     </section>
 
-    <!-- Détails repliables : Pool & Sites exclus -->
     <details class="accordion">
       <summary class="accordion-summary">
-        <span>Pool actif (<span id="poolCount">12</span> choix)</span>
+        <span>Active pool (<span id="poolCount">12</span> choices)</span>
       </summary>
       <div class="pool-grid" id="poolGrid"></div>
     </details>
 
     <details class="accordion" id="excludedAccordion">
       <summary class="accordion-summary">
-        <span>Sites exclus (<span id="excludedCount">0</span>)</span>
+        <span>Excluded sites (<span id="excludedCount">0</span>)</span>
       </summary>
       <div class="excluded-list" id="excludedList"></div>
     </details>
 
     <footer class="footer">
-      <span>Si <code>privacy.resistFingerprinting</code> est actif dans <code>about:config</code>, il peut bloquer la détection JS.</span>
+      <span>If <code>privacy.resistFingerprinting</code> is set to <code>true</code> in <code>about:config</code>, Firefox may override JS detection.</span>
     </footer>
   </div>
 

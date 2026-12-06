@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Suite de tests rapide (0 dépendance externe) pour vérifier :
- *  - la validité de manifest.json
- *  - les 12 choix navigateur × version et les 21 profils statiques
- *  - l'absence de doublon consécutif et l'équilibre sur 5 000 rotations
- *  - l'exécution en bac à sable VM de chaque script profiles/*.js
+ * Zero-dependency verification suite:
+ *  - manifest.json schema and catalog integrity
+ *  - 12 browser/version slots and 21 generated static profiles
+ *  - 5,000 consecutive rotations with zero repeats and balanced browser distribution
+ *  - isolated VM execution of every profiles/*.js script
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -20,29 +20,27 @@ const rootDir = path.resolve(__dirname, "..");
 const catalog = require(path.join(rootDir, "data", "catalog.js"));
 const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, "manifest.json"), "utf8"));
 
-// 1. Manifest & structure du catalogue
-assert.equal(manifest.manifest_version, 3, "manifest_version doit être 3");
-assert.equal(catalog.SLOTS.length, 12, "Doit contenir 12 choix navigateur × version");
-assert.equal(catalog.PROFILES.length, 21, "Doit contenir 21 profils réalistes");
-assert.equal(catalog.ROTATION_INTERVAL_MS, 24 * 60 * 60 * 1000, "Intervalle doit être 24h");
+assert.equal(manifest.manifest_version, 3, "manifest_version must be 3");
+assert.equal(catalog.SLOTS.length, 12, "Expected 12 browser/version slots");
+assert.equal(catalog.PROFILES.length, 21, "Expected 21 realistic OS profiles");
+assert.equal(catalog.ROTATION_INTERVAL_MS, 24 * 60 * 60 * 1000, "Interval must be 24h");
 
 for (const profile of catalog.PROFILES) {
   const fullPath = path.join(rootDir, profile.scriptFile);
-  assert.ok(fs.existsSync(fullPath), `Fichier manquant : ${profile.scriptFile}`);
+  assert.ok(fs.existsSync(fullPath), `Missing file: ${profile.scriptFile}`);
   if (profile.browserKey === "safari") {
-    assert.equal(profile.osKey, "macos", "Safari ne doit exister que sur macOS");
+    assert.equal(profile.osKey, "macos", "Safari must only target macOS");
   }
 }
 
-// 2. Simulation de 5 000 rotations consécutives
 let current = null;
 const browserCounts = { chrome: 0, edge: 0, firefox: 0, safari: 0 };
 for (let i = 0; i < 5000; i++) {
   const next = catalog.pickRandomProfile(current ? current.id : null, ["macos", "linux-arm"]);
   if (current) {
-    assert.notEqual(next.id, current.id, "Profil répété deux fois de suite");
-    assert.notEqual(next.ua, current.ua, "User-Agent répété deux fois de suite");
-    assert.notEqual(next.slotId, current.slotId, "Créneau navigateur/version répété");
+    assert.notEqual(next.id, current.id, "Repeated profile ID");
+    assert.notEqual(next.ua, current.ua, "Repeated User-Agent string");
+    assert.notEqual(next.slotId, current.slotId, "Repeated browser/version slot");
   }
   browserCounts[next.browserKey]++;
   current = next;
@@ -50,10 +48,9 @@ for (let i = 0; i < 5000; i++) {
 
 for (const [browser, count] of Object.entries(browserCounts)) {
   const pct = (count / 5000) * 100;
-  assert.ok(pct > 21 && pct < 29, `Répartition déséquilibrée pour ${browser} : ${pct.toFixed(1)}%`);
+  assert.ok(pct > 21 && pct < 29, `Unbalanced distribution for ${browser}: ${pct.toFixed(1)}%`);
 }
 
-// 3. Mode Linux ARM seul : Safari jamais sélectionné
 let armCurrent = null;
 for (let i = 0; i < 500; i++) {
   const next = catalog.pickRandomProfile(armCurrent ? armCurrent.id : null, ["linux-arm"]);
@@ -63,7 +60,6 @@ for (let i = 0; i < 500; i++) {
   armCurrent = next;
 }
 
-// 4. Exécution de chaque script de profil dans un contexte VM isolé
 for (const profile of catalog.PROFILES) {
   const code = fs.readFileSync(path.join(rootDir, profile.scriptFile), "utf8");
   const NavProto = {};
@@ -78,14 +74,13 @@ for (const profile of catalog.PROFILES) {
   assert.equal(nav.vendor, profile.vendor);
   assert.equal(nav.oscpu, profile.oscpu === null ? undefined : profile.oscpu);
 
-  // Aucune variable globale ne doit fuiter dans la page
   const leaked = Object.keys(sandbox).filter(
     (k) => !["navigator", "Object", "Promise", "Array"].includes(k)
   );
-  assert.deepEqual(leaked, [], `Variables globales détectées dans ${profile.id}`);
+  assert.deepEqual(leaked, [], `Leaked globals in ${profile.id}`);
 
   if (profile.browserKey === "chrome" || profile.browserKey === "edge") {
-    assert.ok(nav.userAgentData, `userAgentData manquant pour ${profile.id}`);
+    assert.ok(nav.userAgentData, `Missing userAgentData for ${profile.id}`);
     const high = await nav.userAgentData.getHighEntropyValues([
       "architecture",
       "platformVersion",
@@ -98,4 +93,4 @@ for (const profile of catalog.PROFILES) {
   }
 }
 
-console.log("✓ Tous les tests ont réussi (12 choix, 21 profils, 5 500 rotations vérifiées).");
+console.log("All tests passed (12 slots, 21 profiles, 5,500 rotations verified).");

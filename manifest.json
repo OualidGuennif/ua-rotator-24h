@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "UA Rotator 24h",
   "version": "1.0.0",
-  "description": "Change automatiquement votre User-Agent toutes les 24h entre macOS et Linux ARM (Chrome, Edge, Firefox, Safari — 3 dernières versions) sans dégrader la navigation.",
+  "description": "Automatically rotates your User-Agent every 24h across macOS and Linux ARM (latest 3 versions of Chrome, Edge, Firefox, Safari) without breaking websites.",
   "icons": {
     "48": "icons/icon.svg",
     "96": "icons/icon.svg",

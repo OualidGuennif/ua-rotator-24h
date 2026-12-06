@@ -1,21 +1,18 @@
 /**
- * UA Rotator 24h — Catalogue des User-Agents (source unique de vérité)
+ * UA Rotator 24h — User-Agent catalog (single source of truth).
  *
- * 4 navigateurs × 3 dernières versions = 12 choix de navigateur/version.
- * OS pris en charge : macOS et Linux ARM (aarch64).
- * Safari n'existant que sur macOS, il n'est jamais associé à Linux ARM
- * afin d'éviter toute incohérence qui pourrait casser des sites.
+ * 4 browsers x latest 3 stable versions = 12 browser/version slots.
+ * Supported platforms: macOS and Linux ARM (aarch64).
+ * Safari is strictly paired with macOS so no impossible UA string is ever sent.
  *
- * Pour mettre à jour les versions plus tard :
- *   1. Modifiez BROWSER_VERSIONS ci-dessous.
- *   2. Exécutez : node scripts/generate-profiles.mjs
+ * Versions are updated via: node scripts/update-versions.mjs
  */
 (function (root) {
   "use strict";
 
-  const ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 heures exactes
+  const ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-  // Les 3 dernières versions stables de chaque navigateur (mises à jour via scripts/update-versions.mjs)
+  // Latest 3 stable versions per browser (maintained by scripts/update-versions.mjs)
   // BEGIN_VERSIONS
   const BROWSER_VERSIONS = {
     "chrome": ["159", "158", "157"],
@@ -76,11 +73,10 @@
     }
 
     if (browserKey === "safari") {
-      // Safari existe uniquement sur macOS
       return `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Safari/605.1.15`;
     }
 
-    throw new Error(`Navigateur inconnu : ${browserKey}`);
+    throw new Error(`Unknown browser: ${browserKey}`);
   }
 
   function buildProfile(browserKey, version, osKey) {
@@ -151,7 +147,7 @@
     };
   }
 
-  // Génère les 12 créneaux navigateur/version et tous les profils OS réalistes associés
+  // Build the 12 browser/version slots and all valid OS profiles
   const SLOTS = [];
   const PROFILES = [];
   const PROFILES_BY_ID = Object.create(null);
@@ -194,8 +190,8 @@
   }
 
   /**
-   * Tire un profil au hasard de façon équilibrée sur les 12 choix (navigateur × version)
-   * puis choisit un OS autorisé compatible, en garantissant un User-Agent différent du précédent.
+   * Picks uniformly across eligible browser/version slots, then picks a compatible
+   * enabled OS, guaranteeing a strictly different User-Agent than the active one.
    */
   function pickRandomProfile(currentProfileId, enabledOSes) {
     const allowedOS = new Set(
@@ -206,7 +202,6 @@
     const currentProfile = currentProfileId ? PROFILES_BY_ID[currentProfileId] : null;
     const currentUa = currentProfile ? currentProfile.ua : null;
 
-    // 1) Filtrer les créneaux (12 max) ayant au moins un profil compatible et différent de l'actuel
     const eligibleSlots = [];
     for (const slot of SLOTS) {
       const candidates = slot.profiles.filter(
@@ -217,9 +212,7 @@
       }
     }
 
-    // 2) Tirage équiprobable d'abord sur les créneaux navigateur/version (Chrome/Edge/Firefox/Safari équitables)
     if (eligibleSlots.length > 0) {
-      // Éviter aussi de reprendre le même slotId si d'autres slots sont dispo (garantit un vrai changement)
       const differentSlots = currentProfile
         ? eligibleSlots.filter((entry) => entry.slot.slotId !== currentProfile.slotId)
         : eligibleSlots;
@@ -228,7 +221,6 @@
       return chosenSlot.candidates[secureRandomInt(chosenSlot.candidates.length)];
     }
 
-    // Fallback de sécurité si un seul profil existait
     const fallback = PROFILES.filter((p) => allowedOS.has(p.osKey));
     return fallback[0] || PROFILES[0];
   }

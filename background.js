@@ -1,14 +1,13 @@
 /**
- * UA Rotator 24h — Moteur principal Firefox (Manifest V3)
+ * UA Rotator 24h — Background engine (Firefox Manifest V3).
  *
- * Garanties :
- *  - Jamais plus de 24h avec le même User-Agent (vérifié via alarmes, au démarrage,
- *    à l'ouverture de la popup ET avant chaque requête HTTP sortante).
- *  - Jamais deux fois de suite le même User-Agent lors d'une rotation.
- *  - Cohérence stricte entre l'en-tête HTTP User-Agent et les propriétés JS
- *    (navigator.userAgent, platform, appVersion, vendor, oscpu, userAgentData)
- *    injectées de façon synchrone en world: "MAIN" à document_start.
- *  - Liste blanche par site (1 clic) pour ne jamais gêner la navigation.
+ * Guarantees:
+ *  - No User-Agent is kept longer than 24h (enforced via exact alarm, 15m watchdog,
+ *    browser startup, popup open, and synchronously before every outgoing HTTP request).
+ *  - No User-Agent is selected twice in a row.
+ *  - Outgoing HTTP User-Agent headers and JS navigator.* properties stay synchronized
+ *    via static MAIN-world scripts registered at document_start.
+ *  - Per-site exclusion list keeps sensitive sites on the real Firefox User-Agent.
  */
 (function () {
   "use strict";
@@ -18,7 +17,7 @@
   const ALARM_EXACT = "ua-rotator-exact-expiry";
   const ALARM_WATCHDOG = "ua-rotator-watchdog";
 
-  // Domaines système Firefox toujours exclus pour ne jamais casser le navigateur
+  // Protected Mozilla domains are always excluded
   const PROTECTED_HOSTS = [
     "addons.mozilla.org",
     "accounts.firefox.com",
@@ -117,10 +116,9 @@
       await browser.alarms.clear(ALARM_EXACT);
       const when = Math.max(Date.now() + 1000, state.expiresAt);
       browser.alarms.create(ALARM_EXACT, { when });
-      // Alarme de sécurité toutes les 15 minutes (en cas de mise en veille prolongée)
       browser.alarms.create(ALARM_WATCHDOG, { periodInMinutes: 15 });
     } catch (err) {
-      console.error("[UA Rotator] Erreur programmation alarme :", err);
+      console.error("[UA Rotator] Failed to schedule alarm:", err);
     }
   }
 
@@ -130,7 +128,7 @@
       if (!state.enabled || !profile) {
         await browser.action.setBadgeText({ text: "OFF" });
         await browser.action.setBadgeBackgroundColor({ color: "#64748b" });
-        await browser.action.setTitle({ title: "UA Rotator 24h — En pause" });
+        await browser.action.setTitle({ title: "UA Rotator 24h — Paused" });
         return;
       }
 
@@ -141,7 +139,7 @@
         title: `UA Rotator 24h — ${profile.browserLabel} ${profile.version} (${profile.osLabel})`,
       });
     } catch (err) {
-      console.error("[UA Rotator] Erreur mise à jour badge :", err);
+      console.error("[UA Rotator] Failed to update badge:", err);
     }
   }
 
@@ -153,7 +151,7 @@
             ids: [CONTENT_SCRIPT_ID],
           });
         } catch (_) {
-          // Non encore enregistré : comportement normal
+          // Not registered yet
         }
 
         if (!state.enabled) return;
@@ -175,7 +173,7 @@
         ]);
       })
       .catch((err) => {
-        console.error("[UA Rotator] Erreur synchro script MAIN :", err);
+        console.error("[UA Rotator] Failed to sync MAIN-world script:", err);
       });
 
     return scriptSyncChain;
@@ -217,8 +215,8 @@
   }
 
   /**
-   * Charge l'état depuis le stockage et garantit qu'il n'est jamais expiré (> 24h).
-   * Les appels simultanés partagent la même promesse pour éviter toute double rotation.
+   * Loads persisted state and rotates immediately if expired (> 24h).
+   * Concurrent callers share a single promise to prevent double rotations.
    */
   async function ensureFreshState(forceRotate = false) {
     if (initOrRotatePromise) {
@@ -279,8 +277,8 @@
     return { requestHeaders: headers };
   }
 
-  // Interception HTTP : chemin rapide synchrone si l'état est en mémoire et valide (< 24h),
-  // sinon bascule async pour recharger / effectuer la rotation avant l'envoi du moindre octet.
+  // HTTP interception: synchronous fast path when hydrated & unexpired,
+  // async fallback on cold wake-up or 24h expiry before sending any request.
   browser.webRequest.onBeforeSendHeaders.addListener(
     (details) => {
       if (cachedState && !isStateExpired(cachedState)) {
@@ -295,32 +293,28 @@
     ["blocking", "requestHeaders"]
   );
 
-  // Déclenchement automatique à l'expiration exacte des 24h (et watchdog 15 min)
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === ALARM_EXACT || alarm.name === ALARM_WATCHDOG) {
       ensureFreshState(false);
     }
   });
 
-  // Installation / mise à jour
   browser.runtime.onInstalled.addListener(async () => {
     const state = await ensureFreshState(false);
     await applyAllSideEffects(state);
   });
 
-  // Démarrage de Firefox
   browser.runtime.onStartup.addListener(async () => {
     const state = await ensureFreshState(false);
     await applyAllSideEffects(state);
   });
 
-  // Initialisation au réveil de la page d'arrière-plan
   ensureFreshState(false).then((state) => {
     updateBadge(state);
     scheduleAlarms(state);
   });
 
-  // API de messages pour la popup
+  // Message API for popup UI
   browser.runtime.onMessage.addListener(async (message) => {
     if (!message || !message.type) return;
 
@@ -391,13 +385,12 @@
         ? message.enabledOSes.filter((os) => os === "macos" || os === "linux-arm")
         : [];
       if (incoming.length === 0) {
-        return { error: "Au moins un système (macOS ou Linux ARM) doit rester actif." };
+        return { error: "At least one platform (macOS or Linux ARM) must remain enabled." };
       }
 
       let state = await ensureFreshState(false);
       state = { ...state, enabledOSes: Array.from(new Set(incoming)) };
 
-      // Si le profil actuel appartient à l'OS désactivé, on bascule immédiatement sur un profil valide
       const currentProfile = UACatalog.getProfileById(state.currentProfileId);
       if (!currentProfile || !state.enabledOSes.includes(currentProfile.osKey)) {
         state = createRotatedState(state, Date.now());
@@ -413,7 +406,7 @@
 
     if (message.type === "TOGGLE_EXCLUDE_HOST") {
       const host = normalizeHost(message.host);
-      if (!host) return { error: "Nom de domaine invalide." };
+      if (!host) return { error: "Invalid hostname." };
 
       const state = await ensureFreshState(false);
       const exists = state.excludedHosts.includes(host);

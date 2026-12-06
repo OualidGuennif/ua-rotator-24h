@@ -7,7 +7,6 @@ OUT_FILE="$DIST_DIR/ua-rotator-24h.xpi"
 
 mkdir -p "$DIST_DIR"
 
-# Régénère les profils pour garantir la cohérence avec data/catalog.js
 node "$ROOT_DIR/scripts/generate-profiles.mjs"
 
 rm -f "$OUT_FILE"
@@ -22,4 +21,4 @@ zip -r -9 "$OUT_FILE" \
   icons/ \
   -x "*.DS_Store"
 
-echo "✓ Extension packagée : $OUT_FILE"
+echo "Built package: $OUT_FILE"

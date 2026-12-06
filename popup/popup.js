@@ -47,7 +47,7 @@
     const remaining = state.expiresAt - Date.now();
 
     if (remaining <= 0) {
-      els.countdownText.textContent = "Rotation…";
+      els.countdownText.textContent = "Rotating...";
       els.progressFill.style.width = "0%";
       loadState();
       return;
@@ -99,7 +99,7 @@
     if (list.length === 0) {
       const empty = document.createElement("p");
       empty.className = "excluded-empty";
-      empty.textContent = "Aucun site exclu pour le moment.";
+      empty.textContent = "No excluded sites.";
       els.excludedList.appendChild(empty);
       return;
     }
@@ -114,7 +114,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "remove-btn";
-      btn.title = `Réactiver sur ${host}`;
+      btn.title = `Re-enable on ${host}`;
       btn.textContent = "×";
       btn.addEventListener("click", async () => {
         await browser.runtime.sendMessage({ type: "REMOVE_EXCLUDED_HOST", host });
@@ -131,17 +131,14 @@
     currentData = data;
     const { state, profile } = data;
 
-    // Permission banner
     els.permissionBanner.classList.toggle("hidden", Boolean(data.hasHostPermission));
 
-    // Global state
     els.globalToggle.checked = state.enabled;
     els.activeCard.classList.toggle("paused", !state.enabled);
     els.statusSubtitle.textContent = state.enabled
-      ? "Actif · rotation auto toutes les 24h"
-      : "En pause · User-Agent Firefox réel";
+      ? "Active · rotates every 24h"
+      : "Paused · real Firefox User-Agent";
 
-    // Profile card
     if (profile) {
       els.browserDot.style.background = profile.color;
       els.browserName.textContent = `${profile.browserLabel} ${profile.version}`;
@@ -149,31 +146,29 @@
       els.uaText.textContent = profile.ua;
     }
 
-    // Active tab exclusion card
     if (data.activeTabHost && !data.activeTabProtected) {
       els.siteCard.classList.remove("hidden");
       els.siteHost.textContent = data.activeTabHost;
       if (data.activeTabExcluded) {
-        els.toggleSiteBtn.textContent = "Réactiver ici";
+        els.toggleSiteBtn.textContent = "Re-enable here";
         els.toggleSiteBtn.className = "btn btn-sm btn-primary";
       } else {
-        els.toggleSiteBtn.textContent = "Exclure ce site";
+        els.toggleSiteBtn.textContent = "Exclude site";
         els.toggleSiteBtn.className = "btn btn-sm btn-secondary";
       }
     } else {
       els.siteCard.classList.add("hidden");
     }
 
-    // OS checkboxes
     const osSet = new Set(state.enabledOSes || []);
     els.osMacos.checked = osSet.has("macos");
     els.osLinuxArm.checked = osSet.has("linux-arm");
     if (!osSet.has("macos")) {
       els.osHint.textContent =
-        "Mode Linux ARM seul : Safari est temporairement mis de côté (9 choix actifs).";
+        "Linux ARM only: Safari is skipped to stay realistic (9 active choices).";
     } else {
       els.osHint.textContent =
-        "Safari est toujours associé à macOS pour rester réaliste (12 choix actifs).";
+        "Safari is always paired with macOS to stay realistic (12 active choices).";
     }
 
     renderPool(data.slots || [], state, profile);
@@ -186,7 +181,6 @@
     if (data) render(data);
   }
 
-  // Events
   els.globalToggle.addEventListener("change", async () => {
     await browser.runtime.sendMessage({
       type: "SET_ENABLED",
@@ -209,9 +203,9 @@
     if (!currentData || !currentData.profile) return;
     try {
       await navigator.clipboard.writeText(currentData.profile.ua);
-      els.copyUaBtn.textContent = "Copié !";
+      els.copyUaBtn.textContent = "Copied";
       setTimeout(() => {
-        els.copyUaBtn.textContent = "Copier";
+        els.copyUaBtn.textContent = "Copy";
       }, 1400);
     } catch (_) {}
   });
@@ -232,7 +226,6 @@
     if (els.osLinuxArm.checked) selected.push("linux-arm");
 
     if (selected.length === 0) {
-      // Empêche de tout décocher
       changedCheckbox.checked = true;
       return;
     }
@@ -254,7 +247,6 @@
     await loadState();
   });
 
-  // Boot
   loadState();
   timerHandle = setInterval(updateCountdown, 1000);
   window.addEventListener("unload", () => {

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Met à jour automatiquement les 3 dernières versions stables de :
- *   - Chrome  (API officielle Google VersionHistory)
- *   - Edge    (API officielle Microsoft EdgeUpdates)
- *   - Firefox (API officielle Mozilla Product-Details)
- *   - Safari  (dépôt officiel MDN browser-compat-data)
+ * Updates the latest 3 stable versions for:
+ *   - Chrome  (Google VersionHistory API)
+ *   - Edge    (Microsoft EdgeUpdates API)
+ *   - Firefox (Mozilla Product-Details API)
+ *   - Safari  (MDN browser-compat-data)
  *
- * Aucune dépendance externe : uniquement Node.js natif (fetch + fs).
- * Utilisation :
+ * Zero external dependencies: uses built-in Node.js fetch and fs.
+ * Usage:
  *   node scripts/update-versions.mjs
  *   node scripts/update-versions.mjs --bump-manifest
  */
@@ -34,7 +34,7 @@ async function fetchJson(url) {
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status} sur ${url}`);
+    throw new Error(`HTTP ${res.status} from ${url}`);
   }
   return res.json();
 }
@@ -71,7 +71,7 @@ async function fetchEdgeVersions() {
   );
   const stable = (products || []).find((p) => p.Product === "Stable");
   if (!stable || !Array.isArray(stable.Releases)) {
-    throw new Error("Canal Stable introuvable dans l'API Edge");
+    throw new Error("Stable channel not found in EdgeUpdates response");
   }
   const majors = Array.from(
     new Set(
@@ -90,7 +90,7 @@ async function fetchFirefoxVersions() {
   );
   const latestMajor = String(data.LATEST_FIREFOX_VERSION || "").split(".")[0];
   if (!MAJOR_RE.test(latestMajor)) {
-    throw new Error(`Version Firefox invalide : ${data.LATEST_FIREFOX_VERSION}`);
+    throw new Error(`Invalid Firefox version: ${data.LATEST_FIREFOX_VERSION}`);
   }
   const n = Number(latestMajor);
   return [String(n), String(n - 1), String(n - 2)];
@@ -102,7 +102,7 @@ async function fetchSafariVersions() {
   );
   const releases = data?.browsers?.safari?.releases;
   if (!releases || typeof releases !== "object") {
-    throw new Error("Données Safari introuvables dans MDN browser-compat-data");
+    throw new Error("Safari releases missing from MDN browser-compat-data");
   }
 
   const versions = Object.entries(releases)
@@ -117,17 +117,16 @@ async function fetchSafariVersions() {
 function validateVersions(browser, nextList, prevList) {
   const re = browser === "safari" ? SAFARI_RE : MAJOR_RE;
   if (!Array.isArray(nextList) || nextList.length !== 3) {
-    throw new Error(`${browser} : 3 versions attendues, reçu ${JSON.stringify(nextList)}`);
+    throw new Error(`${browser}: expected 3 versions, got ${JSON.stringify(nextList)}`);
   }
   for (const v of nextList) {
     if (typeof v !== "string" || !re.test(v)) {
-      throw new Error(`${browser} : format de version invalide (${v})`);
+      throw new Error(`${browser}: invalid version format (${v})`);
     }
   }
-  // Protection anti-régression : refuse de revenir en arrière par rapport à la version la plus récente
   if (prevList && prevList[0] && compareSemver(nextList[0], prevList[0]) < 0) {
     throw new Error(
-      `${browser} : régression détectée (${nextList[0]} < ${prevList[0]}), mise à jour annulée`
+      `${browser}: version downgrade rejected (${nextList[0]} < ${prevList[0]})`
     );
   }
 }
@@ -135,7 +134,7 @@ function validateVersions(browser, nextList, prevList) {
 function bumpPatchVersion(versionStr) {
   const parts = versionStr.split(".").map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) {
-    throw new Error(`Version manifest.json invalide : ${versionStr}`);
+    throw new Error(`Invalid manifest.json version: ${versionStr}`);
   }
   parts[2] += 1;
   return parts.join(".");
@@ -160,15 +159,14 @@ async function main() {
 
   const changed = JSON.stringify(prevVersions) !== JSON.stringify(nextVersions);
   if (!changed) {
-    console.log("✓ Toutes les versions sont déjà à jour :", JSON.stringify(nextVersions));
+    console.log("All browser versions are up to date:", JSON.stringify(nextVersions));
     return;
   }
 
-  // Mise à jour propre du bloc BEGIN_VERSIONS ... END_VERSIONS dans data/catalog.js
   const rawCatalog = fs.readFileSync(catalogPath, "utf8");
   const blockRe = /\/\/ BEGIN_VERSIONS[\s\S]*?\/\/ END_VERSIONS/;
   if (!blockRe.test(rawCatalog)) {
-    throw new Error("Marqueurs BEGIN_VERSIONS / END_VERSIONS introuvables dans data/catalog.js");
+    throw new Error("BEGIN_VERSIONS / END_VERSIONS markers not found in data/catalog.js");
   }
 
   const formattedBlock = [
@@ -184,7 +182,6 @@ async function main() {
 
   fs.writeFileSync(catalogPath, rawCatalog.replace(blockRe, formattedBlock), "utf8");
 
-  // Régénère les 21 scripts statiques de profils
   execFileSync(process.execPath, [path.join(__dirname, "generate-profiles.mjs")], {
     stdio: "inherit",
   });
@@ -193,13 +190,13 @@ async function main() {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     manifest.version = bumpPatchVersion(manifest.version);
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
-    console.log(`✓ Version de manifest.json incrémentée → ${manifest.version}`);
+    console.log(`Bumped manifest.json version to ${manifest.version}`);
   }
 
-  console.log("✓ Nouvelles versions appliquées :", JSON.stringify(nextVersions));
+  console.log("Updated browser versions:", JSON.stringify(nextVersions));
 }
 
 main().catch((err) => {
-  console.error("✗ Échec mise à jour des versions :", err.message);
+  console.error("Failed to update browser versions:", err.message);
   process.exit(1);
 });

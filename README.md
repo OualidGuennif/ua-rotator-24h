@@ -1,78 +1,61 @@
-# UA Rotator 24h — Extension Firefox
+# UA Rotator 24h
 
-Extension Firefox simple, lisible et sans aucune dépendance externe qui change automatiquement votre User-Agent **au maximum toutes les 24 heures**, sans dégrader la navigation.
+[![Update Browser Versions](https://github.com/OualidGuennif/ua-rotator-24h/actions/workflows/auto-update.yml/badge.svg?branch=main)](https://github.com/OualidGuennif/ua-rotator-24h/actions/workflows/auto-update.yml)
+![Firefox](https://img.shields.io/badge/firefox-140%2B-ff7139)
+![Manifest V3](https://img.shields.io/badge/manifest-v3-4f46e5)
+![Offline](https://img.shields.io/badge/runtime-100%25%20offline-0abf53)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## Fonctionnement
+A small, zero-dependency Firefox extension that rotates your User-Agent at least once every 24 hours without breaking web browsing.
 
-- **12 choix équilibrés (4 navigateurs × 3 dernières versions stables)** :
-  - **Chrome**, **Edge**, **Firefox** (macOS ou Linux ARM `aarch64`)
-  - **Safari** (macOS uniquement, pour rester 100 % réaliste)
-- **Jamais plus de 24h, jamais deux fois le même** : la rotation est vérifiée par alarme exacte, au démarrage de Firefox et juste avant chaque requête HTTP sortante.
-- **Navigation fluide** :
-  - L'en-tête HTTP `User-Agent` et les propriétés JavaScript (`navigator.userAgent`, `platform`, `appVersion`, `vendor`, `oscpu`, `userAgentData`) sont toujours cohérents dès `document_start`.
-  - **Exclusion par site en 1 clic** dans la popup si un site précis préfère votre vrai Firefox.
-  - Les domaines système Mozilla (`addons.mozilla.org`, `accounts.firefox.com`) ne sont jamais touchés.
-- **Sécurité & transparence** :
-  - **100 % hors-ligne** : l'extension ne fait aucune requête réseau, zéro télémétrie (`data_collection_permissions: ["none"]`).
-  - **0 dépendance npm**, aucun code minifié ou obfusqué, aucun `eval()`.
-  - Toutes les versions sont mises à jour automatiquement côté GitHub Actions via les sources officielles (Google, Microsoft, Mozilla, MDN).
+Every rotation picks uniformly from the latest 3 stable versions of Chrome, Edge, Firefox, and Safari across macOS and Linux ARM (`aarch64`), never repeats the previous identity, and keeps HTTP `User-Agent` headers synchronized with JavaScript `navigator.*` properties from `document_start`. The extension runs completely offline with no telemetry and declares `data_collection_permissions: ["none"]`.
 
----
+[Install](#install) · [Browser pool](#browser-pool) · [How it works](#how-it-works) · [Development](#development)
 
-## Structure du projet
+## Install
 
-```text
-manifest.json                  Configuration Firefox (Manifest V3)
-background.js                  Moteur de rotation 24h + interception HTTP
-data/catalog.js                Liste des 4 navigateurs × 3 versions + tirage aléatoire
-profiles/*.js                  Scripts statiques générés (injection synchrone document_start)
-popup/                         Interface de l'extension (HTML / CSS / JS)
-scripts/update-versions.mjs    Récupère les 3 dernières versions officielles (Node natif)
-scripts/generate-profiles.mjs  Génère les fichiers profiles/*.js depuis data/catalog.js
-scripts/test.mjs               Tests automatisés (0 dépendance)
-scripts/build-xpi.sh           Construit l'archive dist/ua-rotator-24h.xpi
-.github/workflows/             Mise à jour hebdomadaire + signature AMO automatique
-```
+Install from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/ua-rotator-24h/), or load it locally from source:
 
----
+1. Open `about:debugging#/runtime/this-firefox` in Firefox.
+2. Click **Load Temporary Add-on...** and select `manifest.json`.
 
-## 1. Tester tout de suite dans Firefox
+> If `privacy.resistFingerprinting` is enabled in `about:config`, Firefox overrides JavaScript-side User-Agent reporting. Keep it at its default (`false`) for consistent HTTP and JS detection.
 
-1. Ouvrez `about:debugging#/runtime/this-firefox` dans Firefox.
-2. Cliquez sur **« Charger un module complémentaire temporaire… »**.
-3. Sélectionnez `manifest.json`.
-4. Vérifiez le résultat sur [whatismybrowser.com](https://www.whatismybrowser.com/).
+## Browser pool
 
-> Si `privacy.resistFingerprinting` est activé sur `true` dans `about:config`, Firefox masque certaines propriétés JS. Laissez-le sur `false` (valeur par défaut) pour voir le User-Agent personnalisé partout.
+Four browsers times their latest three stable releases give 12 balanced slots. Safari is always paired with macOS so no impossible browser/OS combination is ever sent.
 
----
+| Browser | Active versions | Platforms | Version source |
+| --- | --- | --- | --- |
+| Chrome | `159`, `158`, `157` | macOS, Linux ARM | Google VersionHistory API |
+| Edge | `158`, `157`, `156` | macOS, Linux ARM | Microsoft EdgeUpdates API |
+| Firefox | `161`, `160`, `159` | macOS, Linux ARM | Mozilla Product-Details API |
+| Safari | `27.2`, `27.1`, `27.0` | macOS | MDN `browser-compat-data` |
 
-## 2. Activer la mise à jour & signature automatique (Mozilla AMO)
+Versions are checked weekly in CI and validated against regressions before updating the static profiles.
 
-Le workflow [`.github/workflows/auto-update.yml`](.github/workflows/auto-update.yml) tourne automatiquement **chaque lundi à 07h00 UTC** (et peut être lancé à la main dans l'onglet **Actions**). Il vérifie les nouvelles versions stables, lance les tests, met à jour le dépôt et publie automatiquement sur Mozilla AMO.
+## How it works
 
-Pour activer la signature automatique :
+- **Strict 24h ceiling.** Rotation is checked via an exact expiry alarm, a 15-minute watchdog alarm, browser startup, and synchronously inside `webRequest.onBeforeSendHeaders` before any request leaves the browser.
+- **HTTP and JS parity.** Outgoing `User-Agent` headers are rewritten in `background.js`. Matching `navigator.userAgent`, `appVersion`, `platform`, `vendor`, `oscpu`, and `userAgentData` getters are injected synchronously at `document_start` in `world: "MAIN"` from static files in `profiles/`.
+- **Per-site exclusions.** Any site that prefers your native Firefox User-Agent can be excluded in one click from the toolbar popup. Protected Mozilla domains (`addons.mozilla.org`, `accounts.firefox.com`) are always excluded.
+- **No runtime network calls.** Zero third-party dependencies, no bundling or minification, no `eval`, and no external requests from the extension.
 
-1. Créez vos clés API gratuites sur [addons.mozilla.org/developers/addon/api/key/](https://addons.mozilla.org/developers/addon/api/key/).
-2. Dans ce dépôt GitHub : **Settings → Secrets and variables → Actions → New repository secret**, ajoutez :
-   - `AMO_JWT_ISSUER` *(JWT issuer)*
-   - `AMO_JWT_SECRET` *(JWT secret)*
-3. *(Optionnel)* Dans **Variables**, ajoutez `AMO_CHANNEL` :
-   - `listed` *(par défaut)* : publication publique sur Firefox Add-ons (mises à jour automatiques directement via Firefox).
-   - `unlisted` : auto-distribution privée (un `.xpi` signé est attaché dans les artefacts GitHub Actions à chaque nouvelle version).
-4. Allez dans **Actions → Mise à jour auto des User-Agents & signature AMO → Run workflow** et cochez **`force_sign`** pour signer la première version immédiatement.
+## Development
 
----
-
-## Commandes locales
+Requires Node.js 22+ and `zip`.
 
 ```bash
-# Mettre à jour les 3 dernières versions depuis les APIs officielles
+# Refresh the latest 3 versions per browser from upstream release APIs
 node scripts/update-versions.mjs
 
-# Lancer les tests
+# Run verification tests (catalog integrity, 5,500 rotations, VM profile checks)
 node scripts/test.mjs
 
-# Générer le paquet .xpi dans dist/ua-rotator-24h.xpi
+# Package dist/ua-rotator-24h.xpi
 ./scripts/build-xpi.sh
 ```
+
+## License
+
+[MIT](LICENSE)
