@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <!-- Circular rotation arrows -->
+  <path d="M96 58a33 33 0 0 0-59-16" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+  <polyline points="84,48 97,60 105,44" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 70a33 33 0 0 0 59 16" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+  <polyline points="44,80 31,68 23,84" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 24h center badge -->
+  <text x="64" y="72" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="800" fill="#ffffff">24h</text>
+</svg>

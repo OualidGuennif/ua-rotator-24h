@@ -1,0 +1,98 @@
+name: Mise à jour auto des User-Agents & signature AMO
+
+on:
+  schedule:
+    # Tous les lundis à 07h00 UTC
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      force_sign:
+        description: "Forcer le build et la signature AMO même sans nouvelle version navigateur"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-update-ua
+  cancel-in-progress: false
+
+jobs:
+  update-and-sign:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Vérifier et mettre à jour les 3 dernières versions navigateurs
+        run: node scripts/update-versions.mjs --bump-manifest
+
+      - name: Lancer les tests de vérification
+        run: node scripts/test.mjs
+
+      - name: Détecter les changements
+        id: diff
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            VERSION=$(node -p "require('./manifest.json').version")
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Committer et pousser les nouvelles versions
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/catalog.js profiles/ manifest.json
+          git commit -m "chore: mise à jour des versions navigateurs (v${{ steps.diff.outputs.version }})"
+          git push
+
+      - name: Construire le paquet .xpi
+        if: steps.diff.outputs.changed == 'true' || inputs.force_sign == true
+        run: ./scripts/build-xpi.sh
+
+      - name: Publier l'artefact .xpi
+        if: steps.diff.outputs.changed == 'true' || inputs.force_sign == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ua-rotator-24h-xpi
+          path: dist/ua-rotator-24h.xpi
+          retention-days: 30
+
+      - name: Signer et publier sur Mozilla AMO (si les secrets sont configurés)
+        if: steps.diff.outputs.changed == 'true' || inputs.force_sign == true
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          AMO_CHANNEL: ${{ vars.AMO_CHANNEL || 'listed' }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "Secrets AMO_JWT_ISSUER / AMO_JWT_SECRET non configurés : signature AMO ignorée."
+            exit 0
+          fi
+
+          npx --yes web-ext@10.9.0 sign \
+            --source-dir . \
+            --artifacts-dir web-ext-artifacts \
+            --channel "$AMO_CHANNEL" \
+            --ignore-files "scripts/**" "dist/**" ".github/**" "web-ext-artifacts/**" "README.md" "LICENSE" ".gitignore"
+
+      - name: Publier le .xpi signé (mode unlisted)
+        if: steps.diff.outputs.changed == 'true' || inputs.force_sign == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ua-rotator-24h-signed-xpi
+          path: web-ext-artifacts/*.xpi
+          if-no-files-found: ignore
+          retention-days: 30

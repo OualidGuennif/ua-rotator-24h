@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "UA Rotator 24h",
+  "version": "1.0.0",
+  "description": "Change automatiquement votre User-Agent toutes les 24h entre macOS et Linux ARM (Chrome, Edge, Firefox, Safari — 3 dernières versions) sans dégrader la navigation.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg",
+    "128": "icons/icon.svg"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ua-rotator-24h@oualidguennif.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "webRequest",
+    "webRequestBlocking",
+    "activeTab",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "scripts": [
+      "data/catalog.js",
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_title": "UA Rotator 24h",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "32": "icons/icon.svg",
+      "64": "icons/icon.svg"
+    }
+  }
+}
