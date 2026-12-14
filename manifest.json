@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "UA Rotator 24h",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Automatically rotates your User-Agent every 24h across macOS and Linux ARM (latest 3 versions of Chrome, Edge, Firefox, Safari) without breaking websites.",
   "icons": {
     "48": "icons/icon.svg",
@@ -13,7 +13,9 @@
       "id": "ua-rotator-24h@oualidguennif.github.io",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": [
+          "none"
+        ]
       }
     }
   },

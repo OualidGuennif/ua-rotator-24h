@@ -15,10 +15,10 @@
   // Latest 3 stable versions per browser (maintained by scripts/update-versions.mjs)
   // BEGIN_VERSIONS
   const BROWSER_VERSIONS = {
-    "chrome": ["159", "158", "157"],
-    "edge": ["158", "157", "156"],
-    "firefox": ["161", "160", "159"],
-    "safari": ["27.2", "27.1", "27.0"]
+    "chrome": ["160","159","158"],
+    "edge": ["159","158","157"],
+    "firefox": ["162","161","160"],
+    "safari": ["27.2","27.1","27.0"]
   };
   // END_VERSIONS
 
