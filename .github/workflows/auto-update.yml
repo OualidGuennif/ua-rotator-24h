@@ -86,7 +86,7 @@ jobs:
             --source-dir . \
             --artifacts-dir web-ext-artifacts \
             --channel "$AMO_CHANNEL" \
-            --ignore-files "scripts/**" "dist/**" ".github/**" "web-ext-artifacts/**" "README.md" "LICENSE" ".gitignore"
+            --ignore-files "scripts/**" "spec/**" "dist/**" ".github/**" "web-ext-artifacts/**" "README.md" "LICENSE" ".gitignore"
 
       - name: Upload signed XPI artifact
         if: steps.diff.outputs.changed == 'true' || inputs.force_sign == true
