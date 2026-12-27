@@ -2,9 +2,31 @@
   "format": "axiomspec/0.3",
   "profile": "AX-CORE-0.3",
   "release": {
-    "version": "1.0.0",
-    "previous": null,
-    "compatibility": []
+    "version": "1.1.0",
+    "previous": {
+      "version": "1.0.0",
+      "spec_sha256": "0680797693de72b3ffaa48fcb80446e8314ecc26a44f178f1f82a8c44a587f34"
+    },
+    "compatibility": [
+      {
+        "subject_id": "REQ-001",
+        "classification": "compatible",
+        "decision_id": "DEC-001",
+        "migration": null
+      },
+      {
+        "subject_id": "REQ-002",
+        "classification": "compatible",
+        "decision_id": "DEC-001",
+        "migration": null
+      },
+      {
+        "subject_id": "REQ-005",
+        "classification": "compatible",
+        "decision_id": "DEC-001",
+        "migration": null
+      }
+    ]
   },
   "project": {
     "id": "PROJECT-008",
@@ -88,9 +110,9 @@
     {
       "id": "REQ-001",
       "kind": "Requirement",
-      "revision": 1,
+      "revision": 2,
       "status": "active",
-      "title": "The extension sends no data to anyone (check planned)",
+      "title": "The extension sends no data to anyone",
       "owner": "ACTOR-001",
       "created_by": "ACTOR-002",
       "source_ids": [
@@ -106,7 +128,7 @@
         "trigger": null,
         "feature": null,
         "subject": "extension",
-        "response": "make no network request of its own and declare that it collects no data (check planned)",
+        "response": "make no network request of its own and declare that it collects no data",
         "weight_minor": 90,
         "flag_id": null
       }
@@ -114,7 +136,7 @@
     {
       "id": "TEST-001",
       "kind": "TestCase",
-      "revision": 1,
+      "revision": 2,
       "status": "active",
       "title": "The shipped files hold no network call",
       "owner": "ACTOR-001",
@@ -125,7 +147,7 @@
       "data": {
         "level": "unit",
         "oracle": "No file packed into the extension calls the network, loads remote code or runs text as code, and the manifest declares that no data is collected.",
-        "state": "planned",
+        "state": "implemented",
         "runner": "node",
         "negative": false,
         "witness_scenario_ids": [],
@@ -135,9 +157,9 @@
     {
       "id": "REQ-002",
       "kind": "Requirement",
-      "revision": 1,
+      "revision": 2,
       "status": "active",
-      "title": "No new request uses an identity older than 24 hours (partly proven)",
+      "title": "No new request uses an identity older than 24 hours",
       "owner": "ACTOR-001",
       "created_by": "ACTOR-002",
       "source_ids": [
@@ -155,7 +177,7 @@
         "trigger": "a web request is about to leave with an identity older than 24 hours",
         "feature": null,
         "subject": "extension",
-        "response": "choose a new identity before the request leaves (partly proven)",
+        "response": "choose a new identity before the request leaves",
         "weight_minor": 75,
         "flag_id": null
       }
@@ -184,7 +206,7 @@
     {
       "id": "TEST-003",
       "kind": "TestCase",
-      "revision": 1,
+      "revision": 2,
       "status": "active",
       "title": "An expired identity is replaced before the request leaves",
       "owner": "ACTOR-001",
@@ -195,7 +217,7 @@
       "data": {
         "level": "integration",
         "oracle": "With a stored identity of 24 hours or more, the background script answers the request with the header of a new identity, after a cold start too.",
-        "state": "planned",
+        "state": "implemented",
         "runner": "node",
         "negative": false,
         "witness_scenario_ids": [],
@@ -299,9 +321,9 @@
     {
       "id": "REQ-005",
       "kind": "Requirement",
-      "revision": 1,
+      "revision": 2,
       "status": "active",
-      "title": "Three Mozilla sites and the sites the user excludes see the real browser (check planned)",
+      "title": "Three Mozilla sites and the sites the user excludes see the real browser",
       "owner": "ACTOR-001",
       "created_by": "ACTOR-002",
       "source_ids": [
@@ -317,7 +339,7 @@
         "trigger": "a page is opened on one of the three protected Mozilla sites or on a site the user excluded",
         "feature": null,
         "subject": "extension",
-        "response": "leave the header and the page scripts unchanged (check planned)",
+        "response": "leave the header and the page scripts unchanged",
         "weight_minor": 65,
         "flag_id": null
       }
@@ -325,7 +347,7 @@
     {
       "id": "TEST-006",
       "kind": "TestCase",
-      "revision": 1,
+      "revision": 2,
       "status": "active",
       "title": "An excluded site gets the real header and no script",
       "owner": "ACTOR-001",
@@ -336,7 +358,7 @@
       "data": {
         "level": "integration",
         "oracle": "For a protected site, an excluded site and a subdomain of each, the header stays as Firefox wrote it and the registered script skips the site; another site gets the identity.",
-        "state": "planned",
+        "state": "implemented",
         "runner": "node",
         "negative": false,
         "witness_scenario_ids": [],
@@ -405,6 +427,26 @@
       "data": {
         "responsibility": "Holds the identities, the interval and the choice of the next one, and the page script of each.",
         "boundary": "data/catalog.js, profiles, scripts/generate-profiles.mjs"
+      }
+    },
+    {
+      "id": "DEC-001",
+      "kind": "Decision",
+      "revision": 1,
+      "status": "active",
+      "title": "New words for REQ-001, REQ-002, REQ-005",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-002",
+      "source_ids": [],
+      "data": {
+        "question": "Should REQ-001, REQ-002, REQ-005 change?",
+        "options": [
+          "Change the words",
+          "Keep the words"
+        ],
+        "answer": "Change the words",
+        "blocking": false,
+        "rationale": "The checks that were still missing were written on 2026-12-27: the rule no longer says that they are planned, and names them."
       }
     }
   ],
@@ -576,6 +618,30 @@
       "to": "REQ-004",
       "origin": "declared",
       "rationale": "The files hold the behavior of the rule."
+    },
+    {
+      "id": "EDGE-022",
+      "from": "DEC-001",
+      "relation": "governs",
+      "to": "REQ-001",
+      "origin": "declared",
+      "rationale": "The decision says why the rule changes."
+    },
+    {
+      "id": "EDGE-023",
+      "from": "DEC-001",
+      "relation": "governs",
+      "to": "REQ-002",
+      "origin": "declared",
+      "rationale": "The decision says why the rule changes."
+    },
+    {
+      "id": "EDGE-024",
+      "from": "DEC-001",
+      "relation": "governs",
+      "to": "REQ-005",
+      "origin": "declared",
+      "rationale": "The decision says why the rule changes."
     }
   ],
   "bindings": [
@@ -586,7 +652,7 @@
       "path": "scripts/test.mjs",
       "symbol": null,
       "language": "generic",
-      "expected_resolution": "planned"
+      "expected_resolution": "must_resolve"
     },
     {
       "id": "BIND-002",
@@ -604,7 +670,7 @@
       "path": "scripts/test-background.mjs",
       "symbol": null,
       "language": "generic",
-      "expected_resolution": "planned"
+      "expected_resolution": "must_resolve"
     },
     {
       "id": "BIND-004",
@@ -631,7 +697,7 @@
       "path": "scripts/test-background.mjs",
       "symbol": null,
       "language": "generic",
-      "expected_resolution": "planned"
+      "expected_resolution": "must_resolve"
     },
     {
       "id": "BIND-007",
