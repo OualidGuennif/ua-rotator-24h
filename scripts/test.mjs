@@ -93,4 +93,35 @@ for (const profile of catalog.PROFILES) {
   }
 }
 
+// REQ-001: what build-xpi.sh packs makes no network request, loads no remote code and runs no text as code.
+const packed = fs
+  .readFileSync(path.join(rootDir, "scripts", "build-xpi.sh"), "utf8")
+  .match(/zip -r -9 "\$OUT_FILE" \\\n([\s\S]*?)\n {2}-x/)[1]
+  .split("\n")
+  .map((line) => line.replace("\\", "").trim());
+assert.ok(packed.includes("background.js") && packed.includes("popup/"), "The list of packed files moved");
+const shipped = packed.flatMap((name) => {
+  const place = path.join(rootDir, name);
+  return fs.statSync(place).isDirectory()
+    ? fs.readdirSync(place, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map((one) => path.join(one.parentPath, one.name))
+    : [place];
+});
+const FORBIDDEN = [
+  /\bfetch\s*\(/, /\bXMLHttpRequest\b/, /\bWebSocket\b/, /\bEventSource\b/, /\bsendBeacon\b/, /\bRTCPeerConnection\b/, /\bWebTransport\b/,
+  /\bimportScripts\s*\(/, /\bimport\s*\(/, /\beval\s*\(/, /\bnew\s+Function\b/, /\bset(?:Timeout|Interval)\s*\(\s*["'`]/, /\bnew\s+(?:Image|Worker|SharedWorker)\b/,
+  /\b(?:src|href|action|poster)\s*=\s*["']?(?:https?:)?\/\//i, /@import\b/i, /url\(\s*["']?(?:https?:)?\/\//i, /\bdownloads?\.download\b/, /\bconnectNative\b/,
+];
+const networkUse = (text) => FORBIDDEN.filter((pattern) => pattern.test(text));
+for (const file of shipped.filter((name) => /\.(?:js|mjs|html|css|svg|json)$/.test(name))) {
+  assert.deepEqual(networkUse(fs.readFileSync(file, "utf8")), [], `Network or remote code in ${path.relative(rootDir, file)}`);
+}
+assert.ok(shipped.every((name) => /\.(?:js|html|css|svg|json)$/.test(name)), "A packed file of an unknown kind");
+for (const sample of ['fetch("https://x.example")', "new WebSocket(u)", '<script src="https://x.example/a.js">', "eval(text)", "url(//x.example/a.png)"]) {
+  assert.notDeepEqual(networkUse(sample), [], `Not seen: ${sample}`);
+}
+assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions, { required: ["none"] });
+assert.equal(manifest.content_security_policy, undefined, "Firefox's own policy for extensions stays in force");
+
+await import("./test-background.mjs");
+
 console.log("All tests passed (12 slots, 21 profiles, 5,500 rotations verified).");
